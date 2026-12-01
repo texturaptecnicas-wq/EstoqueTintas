@@ -3,6 +3,16 @@ import { supabase } from '@/lib/customSupabaseClient';
 import { useToast } from '@/components/ui/use-toast';
 import { useRealtimeSync } from './useRealtimeSync';
 import { validateStockData } from '@/utils/validateStockData';
+import { parseBRNumber } from '@/utils/numberParser';
+
+// Os campos do formulário chegam como texto. Nas colunas numéricas/data do banco,
+// texto vazio ("") é recusado pelo Postgres ("invalid input syntax for type ...: \"\"").
+const estaVazio = (v) => v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
+const numeroOuNulo = (v) => {
+  if (estaVazio(v)) return null;
+  const n = Number(parseBRNumber(v));
+  return Number.isFinite(n) ? n : null;
+};
 
 // Busca todos os lotes na abertura; a virtualização da tabela continua ativa.
 const ITEMS_PER_PAGE = 1000;
@@ -325,12 +335,12 @@ export const useProducts = (categoryId) => {
         .insert([{ 
           category_id: categoryId, 
           data: cleanData,
-          lote_minimo: lote_minimo !== undefined ? lote_minimo : (cleanData.lote_minimo || 0),
-          meia_caixa: meia_caixa || 0,
+          lote_minimo: numeroOuNulo(lote_minimo) ?? 0,
+          meia_caixa: numeroOuNulo(meia_caixa) ?? 0,
           caixa_aberta: caixa_aberta === true,
           meia_caixa_status: meia_caixa_status || null,
-          last_purchase_date: last_purchase_date || null,
-          prazo_recompra_valor: prazo_recompra_valor || null,
+          last_purchase_date: estaVazio(last_purchase_date) ? null : last_purchase_date,
+          prazo_recompra_valor: numeroOuNulo(prazo_recompra_valor) || null,
           prazo_recompra_unidade: prazo_recompra_unidade || null
         }])
         .select()
@@ -400,12 +410,12 @@ export const useProducts = (categoryId) => {
       const mergedData = { ...current.data, ...dataUpdates };
 
       const updatePayload = { data: mergedData, updated_at: new Date().toISOString() };
-      if (lote_minimo !== undefined) updatePayload.lote_minimo = lote_minimo;
-      if (meia_caixa !== undefined) updatePayload.meia_caixa = meia_caixa;
+      if (lote_minimo !== undefined) updatePayload.lote_minimo = numeroOuNulo(lote_minimo) ?? 0;
+      if (meia_caixa !== undefined) updatePayload.meia_caixa = numeroOuNulo(meia_caixa) ?? 0;
       if (caixa_aberta !== undefined) updatePayload.caixa_aberta = caixa_aberta === true;
       if (meia_caixa_status !== undefined) updatePayload.meia_caixa_status = meia_caixa_status;
-      if (last_purchase_date !== undefined) updatePayload.last_purchase_date = last_purchase_date;
-      if (prazo_recompra_valor !== undefined) updatePayload.prazo_recompra_valor = prazo_recompra_valor;
+      if (last_purchase_date !== undefined) updatePayload.last_purchase_date = estaVazio(last_purchase_date) ? null : last_purchase_date;
+      if (prazo_recompra_valor !== undefined) updatePayload.prazo_recompra_valor = numeroOuNulo(prazo_recompra_valor) || null;
       if (prazo_recompra_unidade !== undefined) updatePayload.prazo_recompra_unidade = prazo_recompra_unidade;
 
       // Atualização otimista: reflete a alteração imediatamente na UI

@@ -25,3 +25,7 @@ export const parseBRNumber = (value) => {
   const result = parseFloat(cleanString.replace(/,/g, ''));
   return isNaN(result) ? 0 : result;
 };
+
+// Colunas que guardam número (mesmo critério da edição direta na tabela).
+export const ehColunaNumerica = (col) =>
+  ['number', 'currency'].includes(col?.type) || col?.key === 'estoque' || col?.key === 'lote_minimo';

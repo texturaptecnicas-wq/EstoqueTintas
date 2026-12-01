@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button.jsx';
 import { Input } from '@/components/ui/input.jsx';
 import { Label } from '@/components/ui/label.jsx';
 import { Loader2 } from 'lucide-react';
+import { parseBRNumber, ehColunaNumerica as ehNumerica } from '@/utils/numberParser.js';
 
 const AddProductModal = ({ isOpen, onClose, onSave, category }) => {
   const [formData, setFormData] = useState({});
@@ -34,8 +35,16 @@ const AddProductModal = ({ isOpen, onClose, onSave, category }) => {
     e.preventDefault();
     setIsSubmitting(true);
     try {
+      // Números digitados com vírgula ("1,5") viram número antes de salvar.
+      const dados = { ...formData };
+      category.columns.forEach((col) => {
+        const valor = dados[col.key];
+        if (ehNumerica(col) && typeof valor === 'string' && valor.trim() !== '') {
+          dados[col.key] = Number(parseBRNumber(valor));
+        }
+      });
       // Await the save operation to ensure product is created before closing
-      await onSave(formData);
+      await onSave(dados);
       onClose();
     } catch (error) {
       console.error("Failed to save product:", error);
@@ -62,9 +71,9 @@ const AddProductModal = ({ isOpen, onClose, onSave, category }) => {
                 </Label>
                 <Input
                   id={col.key}
-                  type={col.type === 'number' || col.type === 'currency' ? 'number' : 'text'}
-                  step={col.type === 'currency' ? '0.01' : 'any'}
-                  value={formData[col.key] || ''}
+                  type="text"
+                  inputMode={ehNumerica(col) ? 'decimal' : undefined}
+                  value={formData[col.key] ?? ''}
                   onChange={(e) => handleChange(col.key, e.target.value)}
                   placeholder={`Digite ${col.label.toLowerCase()}...`}
                   className="bg-gray-800 border-gray-700 text-white placeholder:text-gray-500 focus:ring-blue-600 focus:border-blue-600"

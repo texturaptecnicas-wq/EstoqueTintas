@@ -5,6 +5,13 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { isBefore, startOfToday } from 'date-fns';
+import { parseBRNumber, ehColunaNumerica } from '@/utils/numberParser.js';
+
+// Valor inicial do campo: em coluna numérica, 0 continua 0 (com || virava vazio).
+const valorInicial = (product, col) => {
+  if (!product) return '';
+  return ehColunaNumerica(col) ? (product[col.key] ?? '') : (product[col.key] || '');
+};
 
 const ProductForm = ({ isOpen, onClose, onSave, product, category }) => {
   const [formData, setFormData] = useState({});
@@ -31,7 +38,7 @@ const ProductForm = ({ isOpen, onClose, onSave, product, category }) => {
     if (category && category.columns) {
       const initialData = {};
       category.columns.forEach(col => {
-        initialData[col.key] = product ? (product[col.key] || '') : '';
+        initialData[col.key] = valorInicial(product, col);
       });
       
       if (isInsumos) {
@@ -90,7 +97,15 @@ const ProductForm = ({ isOpen, onClose, onSave, product, category }) => {
     
     // Clean internal fields
     const { _loaded_at, id, alert_value, alert_unit, last_purchase_date, ...cleanData } = formData;
-    
+
+    // Números digitados com vírgula ("1,5") viram número antes de salvar.
+    category.columns.forEach((col) => {
+      const valor = cleanData[col.key];
+      if (ehColunaNumerica(col) && typeof valor === 'string' && valor.trim() !== '') {
+        cleanData[col.key] = Number(parseBRNumber(valor));
+      }
+    });
+
     if (isInsumos) {
        if (last_purchase_date) cleanData.last_purchase_date = new Date(last_purchase_date).toISOString();
        if (alert_value) cleanData.purchase_alert_config = { value: parseInt(alert_value, 10), unit: alert_unit };
@@ -104,7 +119,7 @@ const ProductForm = ({ isOpen, onClose, onSave, product, category }) => {
      if (!product) return;
      const refreshedData = { ...formData };
      category.columns.forEach(col => {
-        refreshedData[col.key] = product[col.key] || '';
+        refreshedData[col.key] = valorInicial(product, col);
      });
      if (isInsumos) {
         refreshedData.last_purchase_date = product?.last_purchase_date ? new Date(product.last_purchase_date).toISOString().split('T')[0] : '';
@@ -183,11 +198,11 @@ const ProductForm = ({ isOpen, onClose, onSave, product, category }) => {
                     />
                   ) : (
                     <input
-                      type={col.type === 'number' || col.type === 'currency' ? 'number' : 'text'}
+                      type="text"
+                      inputMode={ehColunaNumerica(col) ? 'decimal' : undefined}
                       name={col.key}
-                      value={formData[col.key] || ''}
+                      value={formData[col.key] ?? ''}
                       onChange={handleChange}
-                      step={col.type === 'currency' ? "0.01" : "1"}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:ring-1 focus:ring-blue-500 outline-none bg-white text-gray-900"
                       placeholder={col.type === 'currency' ? '0.00' : ''}
                     />
